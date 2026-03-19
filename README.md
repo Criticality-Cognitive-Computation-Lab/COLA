@@ -19,7 +19,6 @@ This repository contains the implementation, experiment runbooks, and comparison
 ## Repository Rules
 - Shared COLA statistics and closed-form update logic live in `cola/update_rule.py` and are reused by the main RNN/CNN/SNN implementations.
 - Task entry scripts remain inside each `Compare_* / task/` tree so existing CLI paths stay stable.
-- Manuscript TeX sources such as `main.tex` and `report.tex` are intentionally kept out of the GitHub code snapshot.
 
 ## Notes
 - Some auxiliary task folders record exploratory or intermediate attempts rather than finalized benchmark pipelines; for reproducible runs, treat the folders with explicit runbook commands as the authoritative entry points.
