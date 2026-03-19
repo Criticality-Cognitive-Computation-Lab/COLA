@@ -1,19 +1,26 @@
 ﻿# COLA 仓库说明
 
-当前工作区保留了 COLA 项目的完整任务覆盖。
+本仓库整理了 COLA 项目在 RNN、CNN 和 SNN 场景下的实现代码、实验运行手册与对照参考材料。整体组织方式遵循“共享更新规则集中维护、可运行任务与说明文档贴近实验目录”的原则，便于复现实验和后续扩展。
 
 ## 目录结构
-- `cola/`：共享的 PyTorch 版 COLA 更新规则。
-- `Compare_RNN/`：RNN 侧任务、方法实现和分析脚本。
-- `Compare_CNN/`：CNN / ConvRNN 侧任务实现。
-- `Compare_SNN/`：SNN 侧任务实现。
-- `data/`：数据集、原始资源和数据侧附件。
-- `refs/`：论文和上游官方仓库。
-- `main.tex`：当前论文主稿源文件。
+- `cola/`：共享的 PyTorch 版 COLA 核心包，包含更新规则、模型适配层和通用工具函数。
+- `Compare_RNN/`：RNN 侧基线、任务入口、方法实现以及诊断分析脚本。
+- `Compare_CNN/`：CNN / ConvRNN 侧任务实现与配套工具。
+- `Compare_SNN/`：SNN 侧任务实现、AutoDL 运行手册和 benchmark 对齐脚本。
+- `refs/`：参考论文、上游官方仓库以及用于核对与复现背景的冻结参考资产。
+- `tools/`：实验编排、运行监控和整篇论文规模实验管理脚本。
 
-## 约定
-- 共享的 COLA 统计和闭式更新逻辑统一放在 `cola/update_rule.py`。
-- 任务入口脚本继续保留在各自的 `Compare_* / task/` 目录下。
+## 文档约定
+- 根目录 `README.md` / `README_CN.md` 负责说明仓库整体结构和组织规则。
+- 各个持续维护的顶层模块目录都配有对应的 `README.md` / `README_CN.md`。
+- `Compare_* / task/` 下可直接运行的任务子目录，也会在相邻 README 中给出环境准备、运行命令、预设配置和输出说明。
+- 复现实验时，应优先阅读离目标任务最近的 README，而不是默认所有任务共用同一套全局命令。
 
-## 注意
-- 部分readme没有指令的任务是当前尝试。
+## 代码组织约定
+- 共享的 COLA 统计量与闭式更新逻辑统一放在 `cola/update_rule.py`，供 RNN / CNN / SNN 主实现复用。
+- 任务入口脚本继续保留在各自的 `Compare_* / task/` 目录下，以保持现有 CLI 路径稳定。
+- `main.tex`、`report.tex` 等论文 TeX 源文件有意不纳入当前 GitHub 代码快照。
+
+## 说明
+- 仓库中部分附属任务目录用于记录探索性或中间阶段尝试，并不一定对应最终 benchmark 流水线；需要复现实验时，应以包含明确运行指令的 README 作为权威入口。
+

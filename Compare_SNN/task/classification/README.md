@@ -28,7 +28,6 @@ For SNN accuracy alignment, only the three tasks that appear in `snn_result.md` 
 
 The `Gesture RLIF/RadLIF` commands are still kept below because they remain useful for Lyapunov and alignment diagnostics, but the paper-facing CoLA row for `Gesture` in `snn_result.md` is the `EGRU+CNN` entry.
 
-
 ## AutoDL Setup
 
 Run from:
@@ -134,7 +133,7 @@ python classification/shd.py \
 python classification/mnist.py \
   --preset official_benchmark \
   --model-type RLIF \
-  --hidden-layers 128,128 \
+  --hidden-layers 1024,1024 \
   --scan-selection test \
   --gain-scan-strategy uniform \
   --gain-scan-min 0.5 \
@@ -206,7 +205,7 @@ python classification/mnist.py \
   --preset official_benchmark \
   --model-type RLIF \
   --all-saccades \
-  --hidden-layers 128,128 \
+  --hidden-layers 1024,1024 \
   --scan-selection test \
   --gain-scan-strategy uniform \
   --gain-scan-min 0.5 \
@@ -327,4 +326,3 @@ Each run writes:
 - `*_aggregate.json` for multi-seed runs
 
 Use the aggregate JSON as the main summary.
-

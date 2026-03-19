@@ -1,10 +1,10 @@
-﻿# Compare_SNN AutoDL Runbook
+﻿# Compare_SNN AutoDL 运行手册
 
-Prefer AutoDL commands that are backed by local runs here; unresolved benchmark gaps are called out explicitly in the notes.
+优先使用这里已经由本地实际跑通过的 AutoDL 命令；仍未补齐的 benchmark 缺口会在备注中明确指出。
 
-## Scope
+## 覆盖范围
 
-This runbook covers:
+本运行手册覆盖：
 
 - `SHD` `RLIF`
 - `SHD` `RadLIF`
@@ -14,11 +14,11 @@ This runbook covers:
 - `DVS Gesture` `RadLIF`
 - `DVS Gesture` `EGRU+CNN`
 
-## Result Alignment (`snn_result.md`)
+## 结果对齐（`snn_result.md`）
 
-For SNN accuracy alignment, only the three tasks that appear in `snn_result.md` are in scope: `SHD`, `N-MNIST`, and `Gesture`.
+在 SNN 精度对齐里，仅覆盖 `snn_result.md` 中出现的三个任务：`SHD`、`N-MNIST` 和 `Gesture`。
 
-| Task in `snn_result.md` | Reported CoLA entry | Accuracy |
+| `snn_result.md` 中的任务 | 报告中的 CoLA 条目 | 精度 |
 | --- | --- | --- |
 | `N-MNIST` | `RLIF` | `98.54%` |
 | `N-MNIST` | `RadLIF` | `93.17%` |
@@ -26,17 +26,17 @@ For SNN accuracy alignment, only the three tasks that appear in `snn_result.md` 
 | `SHD` | `RadLIF` | `95.45%` |
 | `Gesture` | `EGRU+CNN` | `97.29%` |
 
-The `Gesture RLIF/RadLIF` commands are still kept below because they remain useful for Lyapunov and alignment diagnostics, but the paper-facing CoLA row for `Gesture` in `snn_result.md` is the `EGRU+CNN` entry.
+下面仍然保留了 `Gesture RLIF/RadLIF` 的命令，因为它们对 Lyapunov 与结果对齐诊断依然有用；但在 `snn_result.md` 面向论文展示的 `Gesture` CoLA 行中，应以 `EGRU+CNN` 条目为准。
 
-## AutoDL Setup
+## AutoDL 环境准备
 
-Run from:
+在以下目录执行：
 
 ```bash
 cd /root/autodl-tmp/task
 ```
 
-Shared setup:
+通用准备步骤：
 
 ```bash
 if [ -f /root/autodl-tmp/.venv/bin/activate ]; then
@@ -63,9 +63,9 @@ if torch.cuda.is_available():
 PY
 ```
 
-If `cuda_available = False`, stop and fix the GPU environment first.
+如果输出 `cuda_available = False`，先停止并修好 GPU 环境。
 
-## Full Commands
+## 完整命令
 
 ### SHD RLIF
 
@@ -171,9 +171,9 @@ python classification/mnist.py \
   --output-dir /root/autodl-tmp/runs/table_cmp/nmnist_radlif
 ```
 
-### N-MNIST RadLIF (`nmnistv2` Data-Aligned)
+### N-MNIST RadLIF（`nmnistv2` 数据协议对齐）
 
-This variant only aligns the data protocol to the upstream `nmnistv2` cache family by disabling `first_saccade_only`:
+这个变体唯一的变化是关闭 `first_saccade_only`，从而让数据协议与上游 `nmnistv2` 缓存族保持一致：
 
 ```bash
 python classification/mnist.py \
@@ -196,9 +196,9 @@ python classification/mnist.py \
   --output-dir /root/autodl-tmp/runs/table_cmp/nmnistv2_radlif
 ```
 
-### N-MNIST RLIF (`nmnistv2` Data-Aligned)
+### N-MNIST RLIF（`nmnistv2` 数据协议对齐）
 
-This variant only aligns the data protocol to the upstream `nmnistv2` cache family by disabling `first_saccade_only`:
+这个变体唯一的变化是关闭 `first_saccade_only`，从而让数据协议与上游 `nmnistv2` 缓存族保持一致：
 
 ```bash
 python classification/mnist.py \
@@ -250,7 +250,7 @@ python classification/gesture.py \
   --output-dir /root/autodl-tmp/runs/table_cmp/gesture_rlif_3.18-1024
 ```
 
-### DVS Gesture RLIF (Official `gesture` MLP Path)
+### DVS Gesture RLIF（官方 `gesture` MLP 路径）
 
 ```bash
 python classification/gesture.py \
@@ -300,7 +300,7 @@ python classification/gesture.py \
   --output-dir /root/autodl-tmp/runs/table_cmp/gesture_radlif-3.18-1024
 ```
 
-### Gesture EGRU
+### Gesture EGRU（当前扫描在 `g~=2.58` 附近穿过）
 
 ```bash
 python classification/gesture_egru.py \
@@ -317,13 +317,12 @@ python classification/gesture_egru.py \
   --output-dir /root/autodl-tmp/runs/table_cmp/gesture_egru
 ```
 
-## Output Files
+## 输出文件
 
-Each run writes:
+每次运行都会写出：
 
 - `*_metrics.json`
-- `*_official_search_summary.json` when `official-search` is enabled
-- `*_aggregate.json` for multi-seed runs
+- 启用 `official-search` 时，会额外生成 `*_official_search_summary.json`
+- 多随机种子运行时，会生成 `*_aggregate.json`
 
-Use the aggregate JSON as the main summary.
-
+主汇总结果请以 aggregate JSON 为准。
