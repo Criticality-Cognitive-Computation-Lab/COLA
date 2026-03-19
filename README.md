@@ -1,7 +1,5 @@
 ﻿# COLA Repository
 
-![COLA method overview](method.png)
-
 This repository contains the implementation, experiment runbooks, and comparison assets for the COLA project across RNN, CNN, and SNN settings. The codebase is organized so that shared update rules remain centralized while runnable tasks, analysis scripts, and baseline-specific instructions stay close to the corresponding experiment folders.
 
 ## Repository Structure
