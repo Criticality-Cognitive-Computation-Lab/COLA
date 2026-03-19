@@ -1,5 +1,7 @@
 ﻿# COLA Repository
 
+![COLA method overview](method.png)
+
 This repository contains the implementation, experiment runbooks, and comparison assets for the COLA project across RNN, CNN, and SNN settings. The codebase is organized so that shared update rules remain centralized while runnable tasks, analysis scripts, and baseline-specific instructions stay close to the corresponding experiment folders.
 
 ## Repository Structure
@@ -12,7 +14,7 @@ This repository contains the implementation, experiment runbooks, and comparison
 
 ## Documentation Conventions
 - The root `README.md` provides the repository-level overview and organization rules.
-- Each maintained top-level module directory includes its own `README.md` / `README_CN.md`.
+- Each maintained top-level module directory includes its own `README.md` when that module is actively documented.
 - Runnable task folders under `Compare_* / task/` also keep colocated README files with environment setup, commands, presets, and expected outputs when that task is actively maintained.
 - When reproducing a result, start from the README nearest to that task rather than assuming a single global command surface.
 
