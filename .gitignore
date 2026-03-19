@@ -1,0 +1,10 @@
+# Manuscript sources should stay local
+main.tex
+**/main.tex
+report.tex
+**/report.tex
+**/Report.tex
+
+# Python build artifacts
+__pycache__/
+*.py[cod]
