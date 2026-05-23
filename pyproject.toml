@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cola-credit"
+version = "0.1.0"
+description = "Reusable PyTorch implementation of COLA online local credit assignment."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "torch",
+]
+
+[tool.setuptools.packages.find]
+include = ["cola*", "compare*", "hypothesis_validation*"]
+
+[tool.pytest.ini_options]
+testpaths = ["cola/tests"]
+python_files = ["test_*.py"]

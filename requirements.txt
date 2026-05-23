@@ -1,0 +1,8 @@
+numpy
+torch
+torchvision
+matplotlib
+h5py
+datasets
+tonic
+tensorboard
