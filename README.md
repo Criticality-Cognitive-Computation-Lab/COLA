@@ -181,8 +181,6 @@ Compare_SNN\task\classification\gesture_frame_stress.py
 
 ## Hypothesis Validation
 
-The diagnostics are now a standalone package aligned with the hypothesis-validation appendix in `main.tex`.
-
 | Stage | Path | Focus |
 | --- | --- | --- |
 | Stage 1 | `hypothesis_validation\stage1` | Controlled low-rank and IID teaching-signal probes |
