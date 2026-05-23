@@ -223,8 +223,6 @@ hypothesis_validation\stage4\trace_models.py
 hypothesis_validation\stage4\period3_ar1_task_suite.py
 ```
 
-## Development Notes
+## Others:
 
-Run `compileall` after moving modules or changing imports. Use the task-specific smoke commands before launching full paper-scale runs, because several datasets and profiler paths are intentionally optional.
-
-Generated artifacts belong under `runs\`, `plots\`, or dataset cache directories. Keep binary caches and local data out of source control.
+If you encounter any issues during the reproduction process, please feel free to contact me at shiyanxi1@mail.dlut.edu.cn ^_^.
