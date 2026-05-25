@@ -17,10 +17,9 @@ Reference implementation and reproduction scripts for **Criticality-driven Onlin
 
 ## Quick Start
 
-Run commands from the paper-code directory:
+Run commands from the code directory:
 
 ```powershell
-Set-Location D:\COLA\COLA_paper_code
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -U pip
