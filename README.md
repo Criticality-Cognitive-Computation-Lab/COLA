@@ -224,4 +224,4 @@ hypothesis_validation\stage4\period3_ar1_task_suite.py
 
 ## Others:
 
-If you encounter any issues during the reproduction process, please feel free to contact me at shiyanxi1@mail.dlut.edu.cn ^_^.
+If you encounter any issues during the reproduction process, please feel free to contact me at bot.wentao@gmail.com ^_^.
