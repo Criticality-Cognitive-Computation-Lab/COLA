@@ -61,7 +61,7 @@ Outputs are written under the script's default run directory unless `--plot-path
 
 ### 1. Main RNN Benchmarks
 
-Sequential regression, classification, and language tasks with BPTT, TBPTT-1, TBPTT-10, e-prop, FPTT, UORO, SnAp-1, and COLA.
+Sequential regression, classification, and language tasks with BPTT, TBPTT-1, TBPTT-10, RFLO, FPTT, UORO, SnAp-1, and COLA.
 
 | Task | Script | Example command |
 | --- | --- | --- |

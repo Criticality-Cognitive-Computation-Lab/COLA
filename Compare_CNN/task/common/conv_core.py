@@ -1,4 +1,4 @@
-﻿"""Shared data loading, scanning, training, and reporting utilities for CNN tasks."""
+"""Shared data loading, scanning, training, and reporting utilities for CNN tasks."""
 
 # [Module Guide]
 # - Imports And Dependencies: line 27
@@ -8,7 +8,7 @@
 # - Class `_RSSSampler`: line 624
 # - Class `SimpleCNNEncoder`: line 3817
 # - Class `TorchCOLAConvRNN`: line 3867
-# - Class `TorchEPropConvRNN`: line 4540
+# - Class `TorchRFLOConvRNN`: line 4540
 # - Class `TorchUOROConvRNN`: line 4776
 # - Class `TorchSnApConvRNN`: line 5125
 # - Class `TorchBPTTConvRNN`: line 5353
@@ -74,7 +74,7 @@ from compare.modes import add_operational_mode_args, resolve_gain_init_mode, res
 # High-level layout:
 # 1) Shared utilities, statistics, and plotting: resolve_device / build_time_weights / plot_*.
 # 2) Data loaders for MNIST/Fashion/CIFAR/DVS: load_mnist_images / load_cifar10_images / load_dvs_cifar10_images.
-# 3) Model definitions: SimpleCNNEncoder / TorchCOLAConvRNN / TorchEPropConvRNN / TorchBPTTConvRNN / StrictFPTTConvClassifier.
+# 3) Model definitions: SimpleCNNEncoder / TorchCOLAConvRNN / TorchRFLOConvRNN (RFLO) / TorchBPTTConvRNN / StrictFPTTConvClassifier.
 # 4) Lyapunov analysis, training, evaluation, scanning, and task entrypoints: build_lyapunov_driver / train_batches / evaluate_* / scan_gains_* / run_classification_task.
 
 DEFAULT_DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -83,14 +83,14 @@ FPTT_PARTS = 10
 FPTT_ORACLE_MOMENTUM = 1.0
 FPTT_LAMBDA = 1.0
 FPTT_WARMUP_EPOCHS = 20
-EPROP_FEEDBACK = "symmetric"
-EPROP_SEED = 1234
+RFLO_FEEDBACK = "symmetric"
+RFLO_SEED = 1234
 UORO_EPSILON_PERTURBATION = 1e-7
 UORO_EPSILON_STABILITY = 1e-7
 SNAP_LEVEL = 1
 LYAPUNOV_MIN_STEPS = 50
 
-# Shared defaults reused across FPTT, E-Prop, and stability scans.
+# Shared defaults reused across FPTT, RFLO, and stability scans.
 
 
 # ==============================================================================
@@ -109,8 +109,8 @@ def normalize_method_name(name: str) -> str:
         return "cola"
     if token in {"bptt"}:
         return "bptt"
-    if token in {"eprop"}:
-        return "eprop"
+    if token == "rflo":
+        return "rflo"
     if token in {"fptt"}:
         return "fptt"
     if token in {"uoro"}:
@@ -545,7 +545,7 @@ def estimate_update_factor(model: Any, time_steps: int) -> int:
     time_steps = max(1, int(time_steps))
     if bool(getattr(model, "online_updates_per_step", False)):
         return time_steps
-    if isinstance(model, (TorchCOLAConvRNN, TorchEPropConvRNN, TorchUOROConvRNN, TorchSnApConvRNN)):
+    if isinstance(model, (TorchCOLAConvRNN, TorchRFLOConvRNN, TorchUOROConvRNN, TorchSnApConvRNN)):
         return time_steps
     if isinstance(model, StrictFPTTConvClassifier):
         parts = getattr(model, "parts", FPTT_PARTS)
@@ -4354,7 +4354,7 @@ class TorchCOLAConvRNN:
         return outputs, h_prev
 
 
-# E-Prop variant with explicit eligibility traces and configurable feedback matrices.
+# RFLO-style variant with local traces and configurable feedback matrices.
     def _train_batch_core(
         self,
         inputs: torch.Tensor,
@@ -4580,7 +4580,7 @@ class TorchCOLAConvRNN:
 TorchLocalRuleConvRNN = TorchCOLAConvRNN
 
 
-class TorchEPropConvRNN:
+class TorchRFLOConvRNN:
     def __init__(
         self,
         in_channels: int,
@@ -4697,7 +4697,7 @@ class TorchEPropConvRNN:
         else:
             h_prev = to_tensor(h_prev_batch, self.device, dtype=torch.float32)
 
-        # Use low-rank presynaptic eligibility traces in the RFLO/E-Prop style instead of full RTRL traces.
+        # Use local presynaptic traces in the RFLO style instead of full RTRL traces.
         # This keeps memory and compute near a single convolutional backward pass instead of O(hidden^2 * H * W) trace tensors.
         feat_h = int(f_detached.shape[2])
         feat_w = int(f_detached.shape[3])
@@ -6062,7 +6062,7 @@ def extract_model_hparams(model: Any) -> Dict[str, Any]:
                 except Exception:
                     hparams[attr] = str(value)
 
-    # E-Prop / RFLO (Conv variant)
+    # RFLO (Conv variant)
     if hasattr(model, "decay_lambda"):
         hparams["decay_lambda"] = float(getattr(model, "decay_lambda"))
     if hasattr(model, "feedback_type"):
@@ -6603,8 +6603,8 @@ def run_classification_task(task_data: Dict[str, Any], args: Any, gains: np.ndar
         "train_encoder": bool(getattr(args, "train_encoder", False)),
         "args": dict(vars(args)) if hasattr(args, "__dict__") else {},
         "argv": list(sys.argv),
-        "eprop_feedback": EPROP_FEEDBACK,
-        "eprop_seed": int(EPROP_SEED),
+        "rflo_feedback": RFLO_FEEDBACK,
+        "rflo_seed": int(RFLO_SEED),
         "uoro_epsilon_perturbation": float(UORO_EPSILON_PERTURBATION),
         "uoro_epsilon_stability": float(UORO_EPSILON_STABILITY),
         "fptt_parts": int(FPTT_PARTS),
@@ -6821,9 +6821,9 @@ def run_classification_task(task_data: Dict[str, Any], args: Any, gains: np.ndar
     tbptt_long = tbptt_long_default if tbptt_long_value is None else int(tbptt_long_value)
     train_encoder = bool(getattr(args, "train_encoder", False))
     kernel_size = getattr(args, "kernel_size", 3)
-    skip_eprop = bool(getattr(args, "no_eprop", False))
+    skip_rflo = bool(getattr(args, "no_rflo", False))
 
-    # Compare COLA against BPTT, E-Prop, FPTT, and TBPTT baselines.
+    # Compare COLA against BPTT, RFLO, FPTT, and TBPTT baselines.
     # Step 3: build the requested comparison models.
     models = {
         local_name: build_local(),
@@ -6842,8 +6842,8 @@ def run_classification_task(task_data: Dict[str, Any], args: Any, gains: np.ndar
             kernel_size=kernel_size,
         ),
     }
-    if not skip_eprop:
-        models["E-Prop"] = TorchEPropConvRNN(
+    if not skip_rflo:
+        models["RFLO"] = TorchRFLOConvRNN(
             input_channels,
             enc_channels,
             args.hidden,
@@ -6851,10 +6851,10 @@ def run_classification_task(task_data: Dict[str, Any], args: Any, gains: np.ndar
             steps=time_steps,
             eta=args.lr,
             decay_lambda=0.95,
-            feedback=EPROP_FEEDBACK,
+            feedback=RFLO_FEEDBACK,
             loss_mode="ce",
             train_encoder=train_encoder,
-            seed=EPROP_SEED,
+            seed=RFLO_SEED,
             device=device,
             kernel_size=kernel_size,
         )
@@ -6928,11 +6928,11 @@ def run_classification_task(task_data: Dict[str, Any], args: Any, gains: np.ndar
             kernel_size=kernel_size,
         )
 
-    only_eprop = bool(getattr(args, "only_eprop", False))
-    if only_eprop:
-        if "E-Prop" not in models:
-            raise RuntimeError("Requested E-Prop-only run, but E-Prop is disabled. Remove --no-eprop.")
-        models = {"E-Prop": models["E-Prop"]}
+    only_rflo = bool(getattr(args, "only_rflo", False))
+    if only_rflo:
+        if "RFLO" not in models:
+            raise RuntimeError("Requested RFLO-only run, but RFLO is disabled. Remove --no-rflo.")
+        models = {"RFLO": models["RFLO"]}
 
     # Step 4: train, evaluate, and summarize each model.
     if cola_only_requested(args):

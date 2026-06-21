@@ -73,7 +73,7 @@ def initialize_rnn_parameters(
 
 
 def apply_rnn_parameters(model: object, params: RNNParameters) -> None:
-    """Copy the shared parameters into the provided model (FPTT or e-prop)."""
+    """Copy the shared parameters into the provided model (FPTT or RFLO)."""
 
     for attr in ("W_xh", "W_hh", "b_h", "W_hy", "b_y"):
         if not hasattr(model, attr):

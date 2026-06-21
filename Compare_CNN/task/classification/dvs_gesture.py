@@ -1,4 +1,4 @@
-﻿# TASK_SPEC: dvs_gesture_cnn_compare_v1
+# TASK_SPEC: dvs_gesture_cnn_compare_v1
 """CNN classification task entrypoint for dvs gesture."""
 
 # [Module Guide]
@@ -70,7 +70,7 @@ def main() -> None:
     parser.add_argument("--cola-lambda-window", type=int, default=50)
     parser.add_argument("--cola-alpha-rho", type=float, default=0.995)
     parser.add_argument("--no-plot", action="store_true")
-    parser.add_argument("--no-eprop", action="store_true")
+    parser.add_argument("--no-rflo", action="store_true")
     parser.add_argument("--plot-path", type=str, default=None)
     add_operational_mode_args(parser)
     parser.set_defaults(train_encoder=True)
@@ -127,7 +127,7 @@ def main() -> None:
     }
 
     print("STAGE 1: Scanning gains for DVS-Gesture (Static Frames)...")
-    print("STAGE 2: COLA vs BPTT/E-Prop/FPTT/TBPTT on DVS-Gesture (Static Frames)...")
+    print("STAGE 2: COLA vs BPTT/RFLO/FPTT/TBPTT on DVS-Gesture (Static Frames)...")
     # Hand the fully prepared task spec to the shared runner for scanning, training, and evaluation.
     run_classification_task(task_data, args, gains)
 

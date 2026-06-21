@@ -1,4 +1,4 @@
-﻿# TASK_SPEC: row_cifar10_v1
+# TASK_SPEC: row_cifar10_v1
 """RNN classification task entrypoint for row cifar10."""
 
 # [Module Guide]
@@ -70,7 +70,7 @@ def main() -> None:
     parser.add_argument("--step-labels", type=str, choices=["final", "fptt"], default="final")
     parser.add_argument("--tbptt-short", type=int, default=1)
     parser.add_argument("--tbptt-long", type=int, default=None)
-    parser.add_argument("--no-eprop", action="store_true")
+    parser.add_argument("--no-rflo", action="store_true")
     parser.add_argument("--runtime-opt", type=str, choices=["none", "tf32", "compile", "cuda_graph"], default="none")
     parser.add_argument("--cola-lambda-window", type=int, default=50)
     parser.add_argument("--cola-alpha-rho", type=float, default=0.995)
@@ -106,7 +106,7 @@ def main() -> None:
     }
 
     print("STAGE 1: Scanning gains for Row-Sequential CIFAR-10...")
-    print("STAGE 2: COLA vs BPTT/E-Prop/FPTT on Row-Sequential CIFAR-10...")
+    print("STAGE 2: COLA vs BPTT/RFLO/FPTT on Row-Sequential CIFAR-10...")
     # Hand the fully prepared task spec to the shared runner for scanning, training, and evaluation.
     run_classification_task(task_data, args, gains)
 

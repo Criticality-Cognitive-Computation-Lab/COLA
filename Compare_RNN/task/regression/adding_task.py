@@ -95,7 +95,7 @@ def main() -> None:
     parser.add_argument("--cola-lambda-window", type=int, default=50)
     parser.add_argument("--cola-alpha-rho", type=float, default=0.995)
     parser.add_argument("--no-plot", action="store_true")
-    parser.add_argument("--no-eprop", action="store_true")
+    parser.add_argument("--no-rflo", action="store_true")
     add_plot_output_args(parser)
     add_next4_export_args(parser)
     parser.add_argument("--pred-all-models", action="store_true")
@@ -143,7 +143,7 @@ def main() -> None:
         print("STAGE 1: Estimating critical gain with Lyapunov scan for Adding Task...")
     else:
         print(f"STAGE 1: Initializing gain with mode '{gain_init_mode}' for Adding Task...")
-    print("STAGE 2: COLA vs BPTT/E-Prop/FPTT on Adding Task...")
+    print("STAGE 2: COLA vs BPTT/RFLO/FPTT on Adding Task...")
     # Hand the fully prepared task spec to the shared runner for scanning, training, and evaluation.
     run_regression_task(task_data, args, gains)
 

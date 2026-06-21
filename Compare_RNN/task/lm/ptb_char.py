@@ -1,4 +1,4 @@
-﻿"""RNN language-model task entrypoint for ptb char."""
+"""RNN language-model task entrypoint for ptb char."""
 
 # [Module Guide]
 # - Imports And Dependencies: line 14
@@ -72,7 +72,7 @@ def main() -> None:
     parser.add_argument("--cola-lambda-window", type=int, default=50)
     parser.add_argument("--cola-alpha-rho", type=float, default=0.995)
     parser.add_argument("--no-plot", action="store_true")
-    parser.add_argument("--no-eprop", action="store_true")
+    parser.add_argument("--no-rflo", action="store_true")
     add_plot_output_args(parser)
     add_next4_export_args(parser)
     args = parser.parse_args()
@@ -106,7 +106,7 @@ def main() -> None:
     }
 
     print("STAGE 1: Scanning gains for PTB char LM...")
-    print("STAGE 2: COLA vs BPTT/E-Prop/FPTT on PTB char LM...")
+    print("STAGE 2: COLA vs BPTT/RFLO/FPTT on PTB char LM...")
     # Hand the fully prepared task spec to the shared runner for scanning, training, and evaluation.
     run_lm_task(task_data, args, gains)
 

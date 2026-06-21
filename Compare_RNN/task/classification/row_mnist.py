@@ -1,4 +1,4 @@
-﻿# TASK_SPEC: row_mnist_v1
+# TASK_SPEC: row_mnist_v1
 """RNN classification task entrypoint for row mnist."""
 
 # [Module Guide]
@@ -98,7 +98,7 @@ def main() -> None:
     parser.add_argument("--cola-lambda-window", type=int, default=50)
     parser.add_argument("--cola-alpha-rho", type=float, default=0.995)
     parser.add_argument("--no-plot", action="store_true")
-    parser.add_argument("--no-eprop", action="store_true")
+    parser.add_argument("--no-rflo", action="store_true")
     add_plot_output_args(parser)
     add_next4_export_args(parser)
     args = parser.parse_args()
@@ -136,7 +136,7 @@ def main() -> None:
     }
 
     print("STAGE 1: Scanning gains for Row-Sequential MNIST...")
-    print("STAGE 2: COLA vs BPTT/E-Prop/FPTT on Row-Sequential MNIST...")
+    print("STAGE 2: COLA vs BPTT/RFLO/FPTT on Row-Sequential MNIST...")
     # Hand the fully prepared task spec to the shared runner for scanning, training, and evaluation.
     run_classification_task(task_data, args, gains)
 

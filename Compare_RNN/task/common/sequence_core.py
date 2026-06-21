@@ -1,4 +1,4 @@
-﻿"""Shared data loading, scanning, training, and reporting utilities for RNN tasks."""
+"""Shared data loading, scanning, training, and reporting utilities for RNN tasks."""
 
 # [Module Guide]
 # - Imports And Dependencies: line 27
@@ -76,7 +76,7 @@ from hypothesis_validation.stage2.export_utils import (
 
 # High-level layout:
 # 1) Shared utilities, plotting, and time weighting: resolve_device / build_time_weights / plot_*.
-# 2) Model definitions: TorchCOLARNN / TorchBPTTRNN / StandardEPropRNN / StrictFPTT*.
+# 2) Model definitions: TorchCOLARNN / TorchBPTTRNN / StandardRFLORNN (RFLO) / StrictFPTT*.
 # 3) Data loading and sequence builders: load_mnist_images / load_permuted_mnist_sequences / load_sequential_cifar10_sequences.
 # 4) Training, evaluation, scanning, and task entrypoints: train_batches / evaluate_* / scan_gains_* / run_*_task.
 
@@ -100,14 +100,14 @@ from methods.strict_fptt import (
     StrictFPTTRegressor,
     build_chunk_schedule,
 )
-from methods.standard_eprop import StandardEPropRNN
+from methods.standard_rflo import StandardRFLORNN
 from methods.uoro import TorchUORORNN
 
 FPTT_PARTS = 10
 FPTT_ORACLE_MOMENTUM = 1.0
 FPTT_LAMBDA = 1.0
-EPROP_FEEDBACK = "symmetric"
-EPROP_SEED = 1234
+RFLO_FEEDBACK = "symmetric"
+RFLO_SEED = 1234
 UORO_EPSILON_PERTURBATION = 1e-7
 UORO_EPSILON_STABILITY = 1e-7
 SNAP_LEVEL = 1
@@ -137,8 +137,8 @@ def normalize_method_name(name: str) -> str:
         return "cola"
     if token == "bptt" or token.startswith("bptt"):
         return "bptt"
-    if token == "eprop" or token.startswith("eprop"):
-        return "eprop"
+    if token == "rflo" or token.startswith("rflo"):
+        return "rflo"
     if token == "fptt" or token.startswith("fptt"):
         return "fptt"
     if token == "uoro" or token.startswith("uoro"):
@@ -541,7 +541,7 @@ def estimate_update_factor(model: Any, time_steps: int) -> int:
     time_steps = max(1, int(time_steps))
     if bool(getattr(model, "online_updates_per_step", False)):
         return time_steps
-    if isinstance(model, (TorchCOLARNN, StandardEPropRNN, TorchUORORNN, TorchSnApRNN)):
+    if isinstance(model, (TorchCOLARNN, StandardRFLORNN, TorchUORORNN, TorchSnApRNN)):
         return time_steps
     if isinstance(model, (StrictFPTTClassifier, StrictFPTTRegressor)):
         parts = getattr(model, "parts", FPTT_PARTS)
@@ -5025,7 +5025,7 @@ def extract_model_hparams(model: Any) -> Dict[str, Any]:
                 except Exception:
                     hparams[attr] = str(value)
 
-    # E-Prop / RFLO
+    # RFLO
     if hasattr(model, "decay_lambda"):
         hparams["decay_lambda"] = float(getattr(model, "decay_lambda"))
     if hasattr(model, "feedback_type"):
@@ -5785,8 +5785,8 @@ def run_classification_task(task_data: Dict[str, Any], args: argparse.Namespace,
         "runtime_opt": runtime_opt,
         "args": dict(vars(args)),
         "argv": list(sys.argv),
-        "eprop_feedback": EPROP_FEEDBACK,
-        "eprop_seed": int(EPROP_SEED),
+        "rflo_feedback": RFLO_FEEDBACK,
+        "rflo_seed": int(RFLO_SEED),
         "fptt_parts": int(FPTT_PARTS),
         "fptt_lambda": float(FPTT_LAMBDA),
         "fptt_oracle_momentum": float(FPTT_ORACLE_MOMENTUM),
@@ -5975,9 +5975,9 @@ def run_classification_task(task_data: Dict[str, Any], args: argparse.Namespace,
     run_config["gain_selection"] = gain_selection_meta
 
     local_name = "COLA (FPTT)" if use_surrogates else "COLA"
-    # Compare COLA against BPTT, E-Prop, FPTT, and TBPTT baselines.
+    # Compare COLA against BPTT, RFLO, FPTT, and TBPTT baselines.
     # Step 3: build the requested comparison models.
-    skip_eprop = bool(getattr(args, "no_eprop", False))
+    skip_rflo = bool(getattr(args, "no_rflo", False))
     bptt_cls = TorchBPTTLSTM if recurrent_cell == "lstm" else BPTTRNN
     models: Dict[str, Any] = {local_name: build_local()}
     models["BPTT"] = bptt_cls(
@@ -5992,14 +5992,14 @@ def run_classification_task(task_data: Dict[str, Any], args: argparse.Namespace,
         runtime_opt=runtime_opt,
     )
     if recurrent_cell == "tanh":
-        if not skip_eprop:
-            models["E-Prop"] = StandardEPropRNN(
+        if not skip_rflo:
+            models["RFLO"] = StandardRFLORNN(
                 task_data["input_size"],
                 args.hidden,
                 task_data["output_size"],
                 eta=args.lr,
-                feedback=EPROP_FEEDBACK,
-                seed=EPROP_SEED,
+                feedback=RFLO_FEEDBACK,
+                seed=RFLO_SEED,
                 loss_mode="ce",
                 device=device,
                 runtime_opt=runtime_opt,
@@ -6619,8 +6619,8 @@ def run_regression_task(task_data: Dict[str, Any], args: argparse.Namespace, gai
         "runtime_opt": runtime_opt,
         "args": dict(vars(args)),
         "argv": list(sys.argv),
-        "eprop_feedback": EPROP_FEEDBACK,
-        "eprop_seed": int(EPROP_SEED),
+        "rflo_feedback": RFLO_FEEDBACK,
+        "rflo_seed": int(RFLO_SEED),
         "fptt_parts": int(FPTT_PARTS),
         "fptt_lambda": float(FPTT_LAMBDA),
         "uoro_epsilon_perturbation": float(UORO_EPSILON_PERTURBATION),
@@ -6832,20 +6832,20 @@ def run_regression_task(task_data: Dict[str, Any], args: argparse.Namespace, gai
 
     # Step 3: build the requested comparison models.
     local_name = "COLA"
-    skip_eprop = bool(getattr(args, "no_eprop", False))
+    skip_rflo = bool(getattr(args, "no_rflo", False))
     models: Dict[str, Any] = {
         local_name: build_local(),
         bptt_label: build_bptt(bptt_steps),
     }
     if recurrent_cell == "tanh":
-        if not skip_eprop:
-            models["E-Prop"] = StandardEPropRNN(
+        if not skip_rflo:
+            models["RFLO"] = StandardRFLORNN(
                 task_data["input_size"],
                 args.hidden,
                 task_data["output_size"],
                 eta=args.lr,
-                feedback=EPROP_FEEDBACK,
-                seed=EPROP_SEED,
+                feedback=RFLO_FEEDBACK,
+                seed=RFLO_SEED,
                 loss_mode="mse",
                 device=device,
                 runtime_opt=runtime_opt,
@@ -7470,8 +7470,8 @@ def run_lm_task(task_data: Dict[str, Any], args: argparse.Namespace, gains: np.n
         "runtime_opt": runtime_opt,
         "args": dict(vars(args)),
         "argv": list(sys.argv),
-        "eprop_feedback": EPROP_FEEDBACK,
-        "eprop_seed": int(EPROP_SEED),
+        "rflo_feedback": RFLO_FEEDBACK,
+        "rflo_seed": int(RFLO_SEED),
         "fptt_parts": int(FPTT_PARTS),
         "fptt_lambda": float(FPTT_LAMBDA),
         "fptt_oracle_momentum": float(FPTT_ORACLE_MOMENTUM),
@@ -7621,7 +7621,7 @@ def run_lm_task(task_data: Dict[str, Any], args: argparse.Namespace, gains: np.n
 
     local_name = "COLA (FPTT)" if use_surrogates else "COLA"
     # Step 3: build the requested comparison models.
-    skip_eprop = bool(getattr(args, "no_eprop", False))
+    skip_rflo = bool(getattr(args, "no_rflo", False))
     bptt_cls = TorchBPTTLSTM if recurrent_cell == "lstm" else BPTTRNN
     models: Dict[str, Any] = {local_name: build_local()}
     models["BPTT"] = bptt_cls(
@@ -7635,14 +7635,14 @@ def run_lm_task(task_data: Dict[str, Any], args: argparse.Namespace, gains: np.n
         runtime_opt=runtime_opt,
     )
     if recurrent_cell == "tanh":
-        if not skip_eprop:
-            models["E-Prop"] = StandardEPropRNN(
+        if not skip_rflo:
+            models["RFLO"] = StandardRFLORNN(
                 task_data["input_size"],
                 args.hidden,
                 vocab_size,
                 eta=args.lr,
-                feedback=EPROP_FEEDBACK,
-                seed=EPROP_SEED,
+                feedback=RFLO_FEEDBACK,
+                seed=RFLO_SEED,
                 loss_mode="ce",
                 device=device,
                 runtime_opt=runtime_opt,

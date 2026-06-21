@@ -1,4 +1,4 @@
-﻿# TASK_SPEC: uci_har_v1
+# TASK_SPEC: uci_har_v1
 """RNN classification task entrypoint for uci har."""
 
 # [Module Guide]
@@ -74,7 +74,7 @@ def main() -> None:
     parser.add_argument("--step-labels", type=str, choices=["final", "fptt"], default="final")
     parser.add_argument("--tbptt-short", type=int, default=1)
     parser.add_argument("--tbptt-long", type=int, default=None)
-    parser.add_argument("--no-eprop", action="store_true")
+    parser.add_argument("--no-rflo", action="store_true")
     parser.add_argument("--runtime-opt", type=str, choices=["none", "tf32", "compile", "cuda_graph"], default="none")
     parser.add_argument("--cola-lambda-window", type=int, default=50)
     parser.add_argument("--cola-alpha-rho", type=float, default=0.995)
@@ -118,7 +118,7 @@ def main() -> None:
     }
 
     print("STAGE 1: Scanning gains for UCI HAR...")
-    print("STAGE 2: COLA vs BPTT/E-Prop/FPTT on UCI HAR...")
+    print("STAGE 2: COLA vs BPTT/RFLO/FPTT on UCI HAR...")
     # Hand the fully prepared task spec to the shared runner for scanning, training, and evaluation.
     run_classification_task(task_data, args, gains)
 

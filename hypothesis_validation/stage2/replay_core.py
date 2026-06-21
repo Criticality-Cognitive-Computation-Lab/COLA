@@ -1,4 +1,4 @@
-﻿# [Module Guide]
+# [Module Guide]
 # - Imports And Dependencies: line 12
 # - Classes And Data Containers: line 77
 # - Functions And Task Logic: line 97
@@ -38,15 +38,15 @@ from hypothesis_validation.stage3.lambda_temporal_diagnostics import (
 from Compare_RNN.task.common.sequence_core import (
     BPTTRNN,
     DEFAULT_DEVICE,
-    EPROP_FEEDBACK,
-    EPROP_SEED,
+    RFLO_FEEDBACK,
+    RFLO_SEED,
     FPTT_LAMBDA,
     FPTT_ORACLE_MOMENTUM,
     FPTT_PARTS,
     SNAP_LEVEL,
     UORO_EPSILON_PERTURBATION,
     UORO_EPSILON_STABILITY,
-    StandardEPropRNN,
+    StandardRFLORNN,
     StrictFPTTClassifier,
     StrictFPTTRegressor,
     TorchCOLARNN,
@@ -546,14 +546,14 @@ def build_model_from_run_config(run_config: dict[str, Any], method: str, device:
         )
     if recurrent_cell == "lstm":
         raise ValueError(f"Unsupported LSTM replay method: {method}")
-    if norm == "eprop":
-        return StandardEPropRNN(
+    if norm == "rflo":
+        return StandardRFLORNN(
             input_size,
             hidden,
             output_size,
             eta=lr,
-            feedback=EPROP_FEEDBACK,
-            seed=EPROP_SEED,
+            feedback=RFLO_FEEDBACK,
+            seed=RFLO_SEED,
             loss_mode=loss_mode,
             device=device_obj,
             runtime_opt=runtime_opt,
