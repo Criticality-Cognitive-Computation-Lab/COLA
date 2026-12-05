@@ -17,7 +17,20 @@ import argparse
 
 import numpy as np
 
-from sequence_utils import add_operational_mode_args, load_fashion_mnist_images, run_classification_task
+if __package__:
+    from .sequence_utils import (
+        add_operational_mode_args,
+        load_fashion_mnist_images,
+        parse_gain_grid,
+        run_classification_task,
+    )
+else:
+    from sequence_utils import (
+        add_operational_mode_args,
+        load_fashion_mnist_images,
+        parse_gain_grid,
+        run_classification_task,
+    )
 
 
 # ==============================================================================
@@ -62,12 +75,7 @@ def main() -> None:
 
     # The gain grid is task-specific here, while the shared runner performs the actual short scan.
     gains_default = np.linspace(0.5, 1.8, 12)
-    if args.gains:
-        gains = np.array([float(x) for x in args.gains.split(",") if x.strip()], dtype=np.float32)
-        if gains.size == 0:
-            gains = gains_default
-    else:
-        gains = gains_default
+    gains = parse_gain_grid(args.gains, gains_default)
 
     train_images, train_labels, test_images, test_labels = load_fashion_mnist_images(
         train_limit=args.train_limit,

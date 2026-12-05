@@ -19,7 +19,7 @@ import numpy as np
 # ==============================================================================
 # Runtime Setup And Shared Configuration
 # ==============================================================================
-try:
+if __package__:
     from .sequence_utils import (
         add_next4_export_args,
         add_plot_output_args,
@@ -29,7 +29,7 @@ try:
         run_lm_task,
         try_load_ptb_text,
     )
-except ImportError:
+else:
     from sequence_utils import (
         add_next4_export_args,
         add_plot_output_args,

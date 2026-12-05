@@ -18,7 +18,22 @@ import os
 
 import numpy as np
 
-from sequence_utils import add_operational_mode_args, load_dvs_cifar10_images, resolve_data_root, run_classification_task
+if __package__:
+    from .sequence_utils import (
+        add_operational_mode_args,
+        load_dvs_cifar10_images,
+        resolve_data_root,
+        parse_gain_grid,
+        run_classification_task,
+    )
+else:
+    from sequence_utils import (
+        add_operational_mode_args,
+        load_dvs_cifar10_images,
+        resolve_data_root,
+        parse_gain_grid,
+        run_classification_task,
+    )
 
 
 # ==============================================================================
@@ -78,12 +93,7 @@ def main() -> None:
 
     # The gain grid is task-specific here, while the shared runner performs the actual short scan.
     gains_default = np.linspace(0.05, 2.3, 12, endpoint=False)
-    if args.gains:
-        gains = np.array([float(x) for x in args.gains.split(",") if x.strip()], dtype=np.float32)
-        if gains.size == 0:
-            gains = gains_default
-    else:
-        gains = gains_default
+    gains = parse_gain_grid(args.gains, gains_default)
 
     if args.dvs_rebuild:
         default_root = args.dvs_root or str(

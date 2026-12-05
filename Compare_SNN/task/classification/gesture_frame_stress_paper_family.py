@@ -21,7 +21,15 @@
 # ==============================================================================
 from __future__ import annotations
 
-from runtime_env import configure_runtime_environment
+import sys
+from pathlib import Path
+
+# Allow direct script execution to resolve the same sibling modules as python -m.
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from Compare_SNN.task.classification.runtime_env import configure_runtime_environment
 
 # ==============================================================================
 # Runtime Setup And Shared Configuration
@@ -34,7 +42,6 @@ import csv
 import json
 import math
 import time
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -43,7 +50,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset, random_split
 
-from gesture_frame_stress import (
+from Compare_SNN.task.classification.gesture_frame_stress import (
     DEFAULT_DATA_ROOT,
     PAPER_GESTURE_SEQUENCE_WINDOW_US,
     STRESS_CACHE_VERSION,
@@ -53,10 +60,9 @@ from gesture_frame_stress import (
     _normalize_spatial_pool,
     _parse_str_list,
 )
-from shd import DEFAULT_DEVICE, set_global_seed, surrogate_slope
+from Compare_SNN.task.classification.shd import DEFAULT_DEVICE, set_global_seed, surrogate_slope
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "runs" / "gesture_frame_stress_paper_family"
 PAPER_FAMILY_IMPL_VERSION = 8
 PAPER_CHANNEL_INPUT_SIZE = 32 * 32

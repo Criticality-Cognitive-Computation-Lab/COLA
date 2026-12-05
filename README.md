@@ -17,10 +17,10 @@ Reference implementation and reproduction scripts for **Criticality-driven Onlin
 
 ## Quick Start
 
-Run commands from the code directory:
+Run commands from the code directory. RNN, ConvRNN, and SNN benchmark scripts also support module execution from this directory, such as `python -m Compare_RNN.task.regression.adding_task --help`.
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt pytest
 ```
 
 Sanity-check the install:
@@ -40,12 +40,12 @@ Synthetic tasks such as Adding, Lorenz, controlled probes, and periodic stress t
 
 | Control | Typical values | Used by |
 | --- | --- | --- |
-| `--run-mode` | `sweep`, `unit` | RNN and ConvRNN scripts |
-| `--gain-init` | `scan`, `unit_lyap`, `two_point_logfit`, `lyap_scan` | Initialization protocol |
+| `--run-mode` | `sweep` (default), `unit` | RNN, ConvRNN, and SHD scripts |
+| `--gain-init` | `auto`, `scan`, `unit_lyap`, `two_point_logfit`, `lyap_scan` | Initialization protocol (available options vary by task) |
 | `--cola-alpha-rho` | float in `(0, 1)` | COLA temporal EMA |
 | `--cola-lambda-window` | positive integer | COLA loop-gain window |
 
-Prefer explicit CLI flags in examples and batch scripts. For main-table reproduction, use `--run-mode sweep`; for direct-initialization checks, use `--run-mode unit`.
+The `--run-mode` flag takes precedence over `COLA_RUN_MODE`. When neither is set, `sweep` searches the task's gain grid by default. Use `--run-mode unit` for direct initialization, which defaults to the two-point Lyapunov estimate (`two_point_logfit`).
 
 ## Reproducibility Pattern
 
@@ -55,7 +55,7 @@ Single-seed runs call the task script directly. Multi-seed summaries use:
 python tools/run_multiseed_summary.py --name <name> --script <script.py> --seeds 42 43 44 -- <script arguments>
 ```
 
-Outputs are written under the script's default run directory unless `--plot-path` or `--output-dir` is supplied.
+Single-seed scripts use their default run directory unless you supply `--plot-path` or `--output-dir`, depending on the script. The multi-seed launcher manages seeds and output paths and stores results under `runs/multiseed/<name>/<stamp>/` by default. Pass `--out-root` to the launcher before `--` to change that location.
 
 ## Experiment Matrix
 
@@ -76,7 +76,7 @@ Sequential regression, classification, and language tasks with BPTT, TBPTT-1, TB
 Multi-seed example:
 
 ```bash
-python tools/run_multiseed_summary.py --name rnn_adding --script Compare_RNN/task/regression/adding_task.py --seeds 42 43 44 -- --run-mode sweep --epochs 30 --scan-epochs 5 --batch-size 128 --hidden 128 --train-samples 8000 --test-samples 2000 --seq-len 60 --gain-init scan --plot-path runs/rnn_adding
+python tools/run_multiseed_summary.py --name rnn_adding --script Compare_RNN/task/regression/adding_task.py --seeds 42 43 44 -- --run-mode sweep --epochs 30 --scan-epochs 5 --batch-size 128 --hidden 128 --train-samples 8000 --test-samples 2000 --seq-len 60 --gain-init scan
 ```
 
 ### 2. ConvRNN Benchmarks
