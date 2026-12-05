@@ -1,42 +1,15 @@
 """Shared data loading, scanning, training, and reporting utilities for RNN tasks."""
 
-# [Module Guide]
-# - Imports And Dependencies: line 27
-# - Runtime Setup And Shared Configuration: line 54
-# - Functions And Task Logic: line 121
-# - Classes And Data Containers: line 615
-# - Class `_RSSSampler`: line 617
-# - Class `TorchCOLARNN`: line 2310
-# - Class `TorchBPTTRNN`: line 2822
-# - Function `evaluate_classifier_final_step`: line 3166
-# - Function `evaluate_regression_mse`: line 3214
-# - Function `evaluate_regression_mse_rollout`: line 3261
-# - Function `evaluate_language_model`: line 3352
-# - Function `train_batches`: line 5014
-# - Function `train_epoch_lm`: line 5113
-# - Function `scan_gains_classification`: line 5180
-# - Function `scan_gains_regression`: line 5349
-# - Function `scan_gains_lm`: line 5502
-# - Function `run_classification_task`: line 5614
-# - Function `run_regression_task`: line 6417
-# - Function `run_lm_task`: line 7299
-# [End Module Guide]
-
-
 # ==============================================================================
 # Imports And Dependencies
 # ==============================================================================
 from __future__ import annotations
 
 import argparse
-import csv
 import importlib
 import inspect
-import json
 import math
 import os
-import platform
-import random
 import re
 import subprocess
 import sys
@@ -66,7 +39,13 @@ from cola.critical_gain import (
 )
 from cola.gain_selection import select_gain_scan_candidate
 from cola.monitoring import TensorBoardLogger
+from compare import reporting
 from compare.modes import add_operational_mode_args, resolve_gain_init_mode, resolve_run_mode
+from compare.modes import parse_gain_grid as _parse_gain_grid
+from compare.paths import DATA_ROOT_ENV_KEYS, candidate_data_roots
+from compare.paths import matches_data_alias as _matches_data_alias
+from compare.paths import resolve_data_root as _resolve_dataset_root
+from compare.runtime import configure_runtime_backend, set_global_seed
 from hypothesis_validation.stage2.export_utils import (
     build_epoch_summary_record,
     build_next4_export_context,
@@ -80,28 +59,20 @@ from hypothesis_validation.stage2.export_utils import (
 # 3) Data loading and sequence builders: load_mnist_images / load_permuted_mnist_sequences / load_sequential_cifar10_sequences.
 # 4) Training, evaluation, scanning, and task entrypoints: train_batches / evaluate_* / scan_gains_* / run_*_task.
 
-COMPARE_DIR = Path(__file__).resolve().parents[2]
-if str(COMPARE_DIR) not in sys.path:
-    sys.path.insert(0, str(COMPARE_DIR))
-
-TASK_DIR = COMPARE_DIR / "task"
-if str(TASK_DIR) not in sys.path:
-    sys.path.insert(0, str(TASK_DIR))
-
 # Import the shared baseline implementations once so all task entrypoints use
 # the same training logic and hyperparameter semantics.
 from cola.models.rnn import build_rnn_cola_rule
 from cola.task_models import TorchAutoDiffCOLALSTM, TorchAutoDiffCOLARNN
-from common.lstm_cells import TorchBPTTLSTM, TorchCOLALSTM
-from methods.snap import TorchSnApRNN
-from methods.strict_fptt import (
+from Compare_RNN.task.common.lstm_cells import TorchBPTTLSTM, TorchCOLALSTM
+from Compare_RNN.methods.snap import TorchSnApRNN
+from Compare_RNN.methods.strict_fptt import (
     OracleBufferStore,
     StrictFPTTClassifier,
     StrictFPTTRegressor,
     build_chunk_schedule,
 )
-from methods.standard_rflo import StandardRFLORNN
-from methods.uoro import TorchUORORNN
+from Compare_RNN.methods.standard_rflo import StandardRFLORNN
+from Compare_RNN.methods.uoro import TorchUORORNN
 
 FPTT_PARTS = 10
 FPTT_ORACLE_MOMENTUM = 1.0
@@ -115,7 +86,6 @@ LYAPUNOV_MIN_STEPS = 50
 
 
 DEFAULT_DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-DATA_ROOT_ENV_KEYS = ("COLA_DATA_ROOT", "AUTODL_DATA_ROOT", "DATA_ROOT")
 DEFAULT_NEXT4_EXPERIMENT = "next4_rnn"
 DEFAULT_NEXT4_VARIANT = "baseline"
 DEFAULT_NEXT4_PHASE = "training"
@@ -176,62 +146,8 @@ def filter_models_by_request(models: Dict[str, Any], requested: set[str] | None)
     return filtered
 
 
-def _normalize_data_name(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "", str(name).lower())
-
-
-def _matches_data_alias(name: str, aliases: Iterable[str]) -> bool:
-    norm_name = _normalize_data_name(name)
-    for alias in aliases:
-        norm_alias = _normalize_data_name(alias)
-        if norm_alias and (norm_name == norm_alias or norm_name.startswith(norm_alias) or norm_alias in norm_name):
-            return True
-    return False
-
-
-def _candidate_data_roots() -> List[Path]:
-    candidates: List[Path] = []
-    for env_name in DATA_ROOT_ENV_KEYS:
-        raw = str(os.environ.get(env_name, "")).strip()
-        if raw:
-            candidates.append(Path(raw).expanduser())
-    candidates.extend([Path("/autodl-tmp/data"), PROJECT_ROOT / "data", Path.cwd() / "data"])
-
-    unique: List[Path] = []
-    seen: set[str] = set()
-    for path in candidates:
-        try:
-            key = str(path.resolve(strict=False))
-        except Exception:
-            key = str(path)
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(path)
-    return unique
-
-
-def _resolve_data_root(default_subdir: str, aliases: Iterable[str]) -> Path:
-    fallback = PROJECT_ROOT / "data" / default_subdir
-    for base in _candidate_data_roots():
-        if base.exists() and base.is_dir() and _matches_data_alias(base.name, aliases):
-            return base
-        direct = base / default_subdir
-        if direct.exists():
-            return direct
-        if not base.exists() or not base.is_dir():
-            continue
-        for child in base.iterdir():
-            if not _matches_data_alias(child.name, aliases):
-                continue
-            if child.is_dir():
-                return child
-            return base
-    return fallback
-
-
 def resolve_data_root(default_subdir: str, aliases: Iterable[str]) -> Path:
-    return _resolve_data_root(default_subdir, aliases)
+    return _resolve_dataset_root(default_subdir, aliases, project_root=PROJECT_ROOT)
 
 
 def resolve_device(device: torch.device | str | None = None) -> torch.device:
@@ -936,270 +852,33 @@ def add_next4_export_args(
 
 def parse_gain_grid(gains_spec: str | None, default_values: Iterable[float]) -> np.ndarray:
     gains_default = np.asarray(list(default_values), dtype=np.float32)
-    if gains_spec:
-        gains = np.array([float(x) for x in str(gains_spec).split(",") if str(x).strip()], dtype=np.float32)
-        if gains.size != 0:
-            return gains
-    return gains_default
-
-
-def set_global_seed(seed: int, deterministic_cudnn: bool = True) -> None:
-    seed = int(seed)
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-    if deterministic_cudnn and hasattr(torch.backends, "cudnn"):
-        torch.backends.cudnn.deterministic = True
-        torch.backends.cudnn.benchmark = False
-
-
-def configure_runtime_backend(args: Any | None = None) -> str:
-    runtime_opt = "none"
-    if args is not None:
-        runtime_opt = str(getattr(args, "runtime_opt", runtime_opt) or runtime_opt)
-    env_opt = str(os.environ.get("COLA_RUNTIME_OPT", "")).strip()
-    if env_opt:
-        runtime_opt = env_opt
-    runtime_opt = runtime_opt.strip().lower()
-    if not runtime_opt:
-        runtime_opt = "none"
-    if runtime_opt == "none":
-        return runtime_opt
-    if runtime_opt == "compile":
-        return runtime_opt
-    if runtime_opt == "cuda_graph":
-        return runtime_opt
-    if runtime_opt != "tf32":
-        raise ValueError(f"Unsupported runtime_opt: {runtime_opt}")
-    if torch.cuda.is_available():
-        if hasattr(torch.backends, "cuda") and hasattr(torch.backends.cuda, "matmul"):
-            torch.backends.cuda.matmul.allow_tf32 = True
-        if hasattr(torch.backends, "cudnn"):
-            torch.backends.cudnn.allow_tf32 = True
-        if hasattr(torch, "set_float32_matmul_precision"):
-            torch.set_float32_matmul_precision("high")
-    return runtime_opt
-
-
-def _find_git_root(start: Path) -> Path | None:
-    for cand in (start, *start.parents):
-        if (cand / ".git").exists():
-            return cand
-    return None
+    return _parse_gain_grid(gains_spec, gains_default)
 
 
 def collect_environment_info() -> Dict[str, Any]:
-    git_commit = None
-    git_dirty = None
-    git_root = _find_git_root(Path(__file__).resolve())
-    if git_root is not None:
-        try:
-            git_commit = (
-                subprocess.check_output(
-                    ["git", "rev-parse", "HEAD"],
-                    cwd=str(git_root),
-                    text=True,
-                    stderr=subprocess.DEVNULL,
-                )
-                .strip()
-            )
-            git_dirty = bool(
-                subprocess.check_output(
-                    ["git", "status", "--porcelain"],
-                    cwd=str(git_root),
-                    text=True,
-                    stderr=subprocess.DEVNULL,
-                ).strip()
-            )
-        except Exception:
-            git_commit = None
-            git_dirty = None
-
-    cudnn_version = None
-    try:
-        cudnn_version = torch.backends.cudnn.version() if hasattr(torch.backends, "cudnn") else None
-    except Exception:
-        cudnn_version = None
-
-    deterministic_algos = None
-    if hasattr(torch, "are_deterministic_algorithms_enabled"):
-        deterministic_algos = bool(torch.are_deterministic_algorithms_enabled())
-
-    return {
-        "python_version": platform.python_version(),
-        "python_executable": sys.executable,
-        "platform": platform.platform(),
-        "numpy_version": np.__version__,
-        "torch_version": torch.__version__,
-        "cuda_available": bool(torch.cuda.is_available()),
-        "cuda_version": torch.version.cuda,
-        "cudnn_version": cudnn_version,
-        "cudnn_deterministic": getattr(torch.backends.cudnn, "deterministic", None)
-        if hasattr(torch.backends, "cudnn")
-        else None,
-        "cudnn_benchmark": getattr(torch.backends.cudnn, "benchmark", None)
-        if hasattr(torch.backends, "cudnn")
-        else None,
-        "torch_deterministic_algorithms": deterministic_algos,
-        "git_commit": git_commit,
-        "git_dirty": git_dirty,
-    }
+    return reporting.collect_environment_info(PROJECT_ROOT)
 
 
 def save_results_summary(
     task_label: str,
     metric_label: str,
     results: Dict[str, Dict[str, Any]],
-    plot_dir: Path,
+    plot_dir: Path | None,
     plot_tag: str,
     *,
     run_config: Dict[str, Any] | None = None,
     env_info: Dict[str, Any] | None = None,
 ) -> None:
-    if not plot_dir:
-        return
-
-    run_config = run_config or {}
-    env_info = env_info or collect_environment_info()
-
-    def _csv_value(value: Any) -> Any:
-        if value is None:
-            return ""
-        if isinstance(value, (str, int, float, bool)):
-            return value
-        try:
-            return json.dumps(value, ensure_ascii=False, sort_keys=True)
-        except Exception:
-            return str(value)
-
-    rows: List[Dict[str, Any]] = []
-    for name, data in results.items():
-        row: Dict[str, Any] = {
-            "task": task_label,
-            "metric_label": metric_label,
-            "method": name,
-        }
-        for k, v in run_config.items():
-            row[f"cfg_{k}"] = _csv_value(v)
-        for k, v in env_info.items():
-            row[f"env_{k}"] = _csv_value(v)
-
-        row.update(
-            {
-                "method": name,
-                "metric": data.get("metric"),
-                "val_metric": data.get("val_metric"),
-                "val_loss": data.get("val_loss"),
-                "best_epoch": data.get("best_epoch"),
-                "best_test_acc": data.get("best_test_acc"),
-                "best_test_epoch": data.get("best_test_epoch"),
-                "lyap_pre": data.get("lyap_pre"),
-                "lyap_post": data.get("lyap_post"),
-                "runtime_sec": data.get("runtime_sec"),
-                "train_runtime_sec": data.get("train_runtime_sec"),
-                "eval_runtime_sec": data.get("eval_runtime_sec"),
-                "runtime_per_update_sec": data.get("runtime_per_update_sec"),
-                "runtime_per_step_sec": data.get("runtime_per_step_sec"),
-                "batches_per_epoch": data.get("batches_per_epoch"),
-                "time_steps": data.get("time_steps"),
-                "update_factor": data.get("update_factor"),
-                "updates_per_epoch": data.get("updates_per_epoch"),
-                "updates_total": data.get("updates_total"),
-                "steps_total": data.get("steps_total"),
-                "complexity_params": data.get("complexity_params"),
-                "complexity_state": data.get("complexity_state"),
-                "complexity_total": data.get("complexity_total"),
-                "update_profile_batch_size": data.get("update_profile_batch_size"),
-                "update_flops": data.get("update_flops"),
-                "update_flops_per_step": data.get("update_flops_per_step"),
-                "update_flops_per_update": data.get("update_flops_per_update"),
-                "update_peak_rss_bytes": data.get("update_peak_rss_bytes"),
-                "update_peak_rss_delta_bytes": data.get("update_peak_rss_delta_bytes"),
-                "update_peak_cpu_alloc_delta_bytes": data.get("update_peak_cpu_alloc_delta_bytes"),
-                "update_peak_cuda_bytes": data.get("update_peak_cuda_bytes"),
-                "update_peak_cuda_delta_bytes": data.get("update_peak_cuda_delta_bytes"),
-                "update_peak_cuda_reserved_bytes": data.get("update_peak_cuda_reserved_bytes"),
-                "update_peak_cuda_reserved_delta_bytes": data.get("update_peak_cuda_reserved_delta_bytes"),
-                "history_len": len(data.get("history", [])),
-            }
-        )
-        hparams = data.get("hparams")
-        if isinstance(hparams, dict):
-            for k, v in hparams.items():
-                row[f"hp_{k}"] = _csv_value(v)
-
-        rows.append(row)
-
-    csv_path = plot_dir / f"{plot_tag}_summary.csv"
-    with csv_path.open("w", newline="", encoding="utf-8") as handle:
-        if rows:
-            preferred = [
-                "task",
-                "metric_label",
-                "method",
-                "metric",
-                "val_metric",
-                "val_loss",
-                "best_epoch",
-                "best_test_acc",
-                "best_test_epoch",
-                "lyap_pre",
-                "lyap_post",
-                "runtime_sec",
-                "train_runtime_sec",
-                "eval_runtime_sec",
-                "runtime_per_update_sec",
-                "runtime_per_step_sec",
-                "batches_per_epoch",
-                "time_steps",
-                "update_factor",
-                "updates_per_epoch",
-                "updates_total",
-                "steps_total",
-                "complexity_params",
-                "complexity_state",
-                "complexity_total",
-                "update_profile_batch_size",
-                "update_flops",
-                "update_flops_per_step",
-                "update_flops_per_update",
-                "update_peak_rss_bytes",
-                "update_peak_rss_delta_bytes",
-                "update_peak_cpu_alloc_delta_bytes",
-                "update_peak_cuda_bytes",
-                "update_peak_cuda_delta_bytes",
-                "update_peak_cuda_reserved_bytes",
-                "update_peak_cuda_reserved_delta_bytes",
-                "history_len",
-            ]
-            all_keys = set().union(*(row.keys() for row in rows))
-            fieldnames: List[str] = []
-            for key in preferred:
-                if key in all_keys:
-                    fieldnames.append(key)
-                    all_keys.remove(key)
-            fieldnames.extend(sorted(all_keys))
-        else:
-            fieldnames = []
-        writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
-        if rows:
-            writer.writeheader()
-            writer.writerows(rows)
-
-    json_path = plot_dir / f"{plot_tag}_summary.json"
-    payload = {
-        "schema_version": 2,
-        "task": task_label,
-        "metric_label": metric_label,
-        "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "run_config": run_config,
-        "environment": env_info,
-        "results": results,
-    }
-    with json_path.open("w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2, ensure_ascii=False)
+    reporting.save_results_summary(
+        task_label,
+        metric_label,
+        results,
+        plot_dir,
+        plot_tag,
+        project_root=PROJECT_ROOT,
+        run_config=run_config,
+        env_info=env_info,
+    )
 
 
 def _finite_float_or_none(value: Any) -> float | None:
@@ -3459,7 +3138,7 @@ def load_mnist_images(
     if npz_path is not None:
         candidate_paths.append(Path(npz_path))
     try:
-        mnist_root = _resolve_data_root("mnist", ["mnist"])
+        mnist_root = resolve_data_root("mnist", ["mnist"])
         candidate_paths.append(mnist_root / MNIST_NPZ)
         candidate_paths.append(mnist_root.parent / MNIST_NPZ)
     except Exception:
@@ -3580,7 +3259,7 @@ def load_cifar10_images(
         from torchvision.datasets import CIFAR10  # type: ignore
         candidate_roots: List[Path] = []
         try:
-            candidate_roots.append(_resolve_data_root("cifar10", ["cifar10", "cifar-10", "cifar"]))
+            candidate_roots.append(resolve_data_root("cifar10", ["cifar10", "cifar-10", "cifar"]))
         except Exception:
             pass
         for env_name in DATA_ROOT_ENV_KEYS:
@@ -3654,7 +3333,7 @@ def prepare_uci_har_npz(
     root: str | None = None,
     compress: bool = True,
 ) -> str:
-    root_dir = root or str(_resolve_data_root("uci_har", ["uci_har", "ucihar"]))
+    root_dir = root or str(resolve_data_root("uci_har", ["uci_har", "ucihar"]))
     os.makedirs(root_dir, exist_ok=True)
     out_dir = os.path.dirname(npz_path)
     if out_dir:
@@ -3776,7 +3455,7 @@ def load_uci_har_subject_ids(
     auto_download: bool = True,
     root: str | None = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    default_root = root or str(_resolve_data_root("uci_har", ["uci_har", "ucihar"]))
+    default_root = root or str(resolve_data_root("uci_har", ["uci_har", "ucihar"]))
     candidate = npz_path or os.path.join(default_root, "uci_har.npz")
     if not os.path.exists(candidate):
         if auto_download:
@@ -3814,7 +3493,7 @@ def load_uci_har_sequences(
     auto_download: bool = True,
     root: str | None = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    default_root = root or str(_resolve_data_root("uci_har", ["uci_har", "ucihar"]))
+    default_root = root or str(resolve_data_root("uci_har", ["uci_har", "ucihar"]))
     candidate = npz_path or os.path.join(default_root, "uci_har.npz")
     if not os.path.exists(candidate):
         if auto_download:
@@ -3873,7 +3552,7 @@ def try_load_ptb_text(data_path: str | None) -> Tuple[str, str, str]:
         return None
 
     candidates: List[str | None] = [data_path]
-    for base in _candidate_data_roots():
+    for base in candidate_data_roots(PROJECT_ROOT):
         candidates.extend(
             [
                 str(base / "ptb"),
@@ -3958,7 +3637,7 @@ def try_load_ptb_text(data_path: str | None) -> Tuple[str, str, str]:
         except Exception as exc:
             print(f"[PTB] HuggingFace datasets failed ({exc}). Falling back to direct download.")
 
-    target_dir = data_path or str(_resolve_data_root("ptb", ["ptb", "penn"]))
+    target_dir = data_path or str(resolve_data_root("ptb", ["ptb", "penn"]))
     try:
         train_text, valid_text, test_text = download_ptb_files(target_dir)
         print(f"Loaded PTB via direct download into '{target_dir}'.")
@@ -4038,7 +3717,7 @@ def prepare_dvs_cifar10_npz(
     from tonic.transforms import ToFrame  # type: ignore
 
     root_dir = root or str(
-        _resolve_data_root(
+        resolve_data_root(
             "dvs_cifar10",
             archive_aliases,
         )
@@ -4562,7 +4241,7 @@ def load_dvs_cifar10_sequences(
     use_polarity: bool = True,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     default_root = root or str(
-        _resolve_data_root(
+        resolve_data_root(
             "dvs_cifar10",
             ["dvs_cifar10", "dvscifar10", "dvs_cifar", "dvscifar", "cifar10dvs"],
         )

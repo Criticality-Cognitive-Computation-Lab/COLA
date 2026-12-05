@@ -29,17 +29,10 @@ import torch
 # ==============================================================================
 HERE = Path(__file__).resolve()
 PROJECT_ROOT = HERE.parents[2]
-COMPARE_DIR = PROJECT_ROOT / "Compare_RNN"
-# Expose Compare_RNN/task/common as a package path so imports such as
-# `common.lstm_cells` keep resolving correctly even though this helper file is
-# also imported as top-level `common`.
-__path__ = [str(COMPARE_DIR / "task" / "common")]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
-if str(COMPARE_DIR) not in sys.path:
-    sys.path.insert(0, str(COMPARE_DIR))
 from hypothesis_validation.stage1.probe_core import compute_delta_true  # noqa: E402
-from task.common.sequence_core import (  # noqa: E402
+from Compare_RNN.task.common.sequence_core import (  # noqa: E402
     DEFAULT_DEVICE,
     BPTTRNN,
     TorchCOLARNN,

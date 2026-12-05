@@ -17,6 +17,7 @@ _EXPORTS = [
     "load_fashion_mnist_images",
     "load_mnist_images",
     "load_permuted_mnist_images",
+    "parse_gain_grid",
     "resolve_data_root",
     "run_classification_task",
 ]

@@ -22,7 +22,15 @@
 # ==============================================================================
 from __future__ import annotations
 
-from runtime_env import configure_runtime_environment
+import sys
+from pathlib import Path
+
+# Allow direct script execution to resolve the same sibling modules as python -m.
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from Compare_SNN.task.classification.runtime_env import configure_runtime_environment
 
 # ==============================================================================
 # Runtime Setup And Shared Configuration
@@ -34,9 +42,7 @@ import copy
 import json
 import math
 import random
-import sys
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Callable, Dict, Sequence
 
 import h5py
@@ -49,12 +55,8 @@ from torch.utils.data import DataLoader, Dataset, Subset
 import tonic
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
 from cola.models.snn import build_snn_cola_rule
-from compare.modes import resolve_gain_init_mode, resolve_run_mode
+from compare.modes import add_operational_mode_args, resolve_gain_init_mode, resolve_run_mode
 
 DEFAULT_DATA_ROOT = PROJECT_ROOT / "data"
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "plots" / "snn_shd_cola"
@@ -3215,8 +3217,6 @@ def run_shd_cola(args: argparse.Namespace) -> dict[str, Any]:
 
     hidden_layers = parse_hidden_layers(args.hidden_layers)
     hidden_alignment_reference = infer_hidden_alignment_reference(hidden_layers)
-    # Primary runs use the direct two-point Lyapunov estimator from main.tex.
-    # The legacy gain-grid scan is still available with --run-mode sweep.
     run_mode = resolve_run_mode(args)
     gain_init_mode = resolve_gain_init_mode(args)
     gains = resolve_gain_grid(args)
@@ -4266,7 +4266,6 @@ def build_parser(preset: str = "official_benchmark") -> argparse.ArgumentParser:
     parser.add_argument("--model-type", type=str, choices=["RLIF", "RadLIF"], default="RLIF")
 
     parser.add_argument("--epochs", type=int, default=5)
-    parser.add_argument("--run-mode", type=str, choices=["unit", "sweep"], default="unit")
     parser.add_argument("--scan-epochs", type=int, default=10)
     parser.add_argument("--scan-selection", type=str, choices=["critical", "lyapunov", "test", "val"], default="test")
     parser.add_argument("--lyapunov-target", type=float, default=0.0)
@@ -4314,6 +4313,7 @@ def build_parser(preset: str = "official_benchmark") -> argparse.ArgumentParser:
     parser.add_argument("--rec-scale", type=float, default=5.0)
     parser.add_argument("--gains", type=str, default=None)
     parser.add_argument("--gain-init", type=str, choices=["auto", "scan", "unit_lyap", "two_point_logfit"], default="auto")
+    add_operational_mode_args(parser)
     parser.add_argument("--gain-scan-strategy", type=str, choices=["legacy", "uniform"], default="legacy")
     parser.add_argument("--gain-scan-min", type=float, default=0.5)
     parser.add_argument("--gain-scan-max", type=float, default=6.5)

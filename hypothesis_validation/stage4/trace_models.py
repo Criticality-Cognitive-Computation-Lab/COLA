@@ -30,14 +30,11 @@ import torch
 # ==============================================================================
 HERE = Path(__file__).resolve()
 PROJECT_ROOT = HERE.parents[2]
-COMPARE_DIR = PROJECT_ROOT / "Compare_RNN"
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
-if str(COMPARE_DIR) not in sys.path:
-    sys.path.insert(0, str(COMPARE_DIR))
 
 from cola.models.rnn import build_rnn_cola_rule  # noqa: E402
-from task.common.sequence_core import (  # noqa: E402
+from Compare_RNN.task.common.sequence_core import (  # noqa: E402
     DEFAULT_DEVICE,
     _rnn_readout,
     _rnn_step,

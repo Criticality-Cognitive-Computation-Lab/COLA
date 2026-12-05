@@ -29,11 +29,11 @@ import torch
 # ==============================================================================
 # Runtime Setup And Shared Configuration
 # ==============================================================================
-HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
-from common import (  # noqa: E402
+from hypothesis_validation.stage4.common import (  # noqa: E402
     DEFAULT_DEVICE,
     build_bptt_model,
     build_scalar_cola_model,
@@ -45,14 +45,14 @@ from common import (  # noqa: E402
     train_batches,
     train_local_rule_batches,
 )
-from period3_ar1_task_suite import (  # noqa: E402
+from hypothesis_validation.stage4.period3_ar1_task_suite import (  # noqa: E402
     evaluate_model_family,
     generate_periodic_variant,
     parse_gain_grid,
     scan_model_gain,
     split_train_val_sequences,
 )
-from trace_models import OscillatorTraceCOLARNN  # noqa: E402
+from hypothesis_validation.stage4.trace_models import OscillatorTraceCOLARNN  # noqa: E402
 
 
 PATTERN_BASES: dict[str, tuple[float, ...]] = {

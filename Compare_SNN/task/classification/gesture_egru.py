@@ -23,7 +23,15 @@
 # ==============================================================================
 from __future__ import annotations
 
-from runtime_env import configure_runtime_environment
+import sys
+from pathlib import Path
+
+# Allow direct script execution to resolve the same sibling modules as python -m.
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from Compare_SNN.task.classification.runtime_env import configure_runtime_environment
 
 # ==============================================================================
 # Runtime Setup And Shared Configuration
@@ -33,9 +41,7 @@ configure_runtime_environment()
 import argparse
 import json
 import math
-import sys
 import tarfile
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -46,13 +52,9 @@ from torchvision.transforms import InterpolationMode, RandomPerspective, RandomR
 from tonic.collation import PadTensors
 from torch.utils.data import DataLoader, Dataset, Subset
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
 from cola.models.snn import build_snn_cola_rule
 
-from shd import (
+from Compare_SNN.task.classification.shd import (
     DEFAULT_DEVICE,
     class_balanced_limit_indices,
     describe_gain_scan,

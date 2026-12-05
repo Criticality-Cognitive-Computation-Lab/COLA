@@ -73,14 +73,15 @@ def parse_args() -> argparse.Namespace:
 
 
 def ensure_no_conflicting_args(task_args: list[str]) -> None:
-    forbidden = {"--seed", "--plot-path", "--plot_dir", "--plot-tag", "--plot_tag"}
-    overlap = [arg for arg in task_args if arg in forbidden]
+    options = {arg.partition("=")[0] for arg in task_args}
+    managed = {"--seed", "--plot-path", "--plot-dir", "--plot_dir", "--plot-tag", "--plot_tag"}
+    overlap = options & managed
     if overlap:
-        joined = ", ".join(sorted(set(overlap)))
+        joined = ", ".join(sorted(overlap))
         raise ValueError(
             f"Do not pass {joined} in task args. They are managed by tools/run_multiseed_summary.py."
         )
-    if "--no-plot" in task_args:
+    if "--no-plot" in options:
         raise ValueError("Do not pass --no-plot. The task must write *_summary.json for aggregation.")
 
 

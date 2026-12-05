@@ -25,7 +25,15 @@
 # ==============================================================================
 from __future__ import annotations
 
-from runtime_env import configure_runtime_environment
+import sys
+from pathlib import Path
+
+# Allow direct script execution to resolve the same sibling modules as python -m.
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from Compare_SNN.task.classification.runtime_env import configure_runtime_environment
 
 # ==============================================================================
 # Runtime Setup And Shared Configuration
@@ -38,7 +46,6 @@ import json
 import math
 import shutil
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Sequence
 
 import numpy as np
@@ -47,7 +54,7 @@ import tonic
 from tonic.collation import PadTensors
 from torch.utils.data import DataLoader, Dataset, Subset
 
-from shd import (
+from Compare_SNN.task.classification.shd import (
     COLASHDClassifier,
     DEFAULT_DEVICE,
     class_balanced_limit_indices,
@@ -67,7 +74,6 @@ from shd import (
 )
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DATA_ROOT = PROJECT_ROOT / "data"
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "plots" / "snn_nmnist_cola"
 MIN_NMNIST_TRAIN_SAMPLES = 60000
